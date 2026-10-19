@@ -21,7 +21,6 @@ public class ApplicationDbContext : IdentityDbContext<Usuario>
     public DbSet<DetallePedido> DetallesPedido => Set<DetallePedido>();
     public DbSet<MensajeContacto> MensajesContacto => Set<MensajeContacto>();
     public DbSet<Resena> Resenas => Set<Resena>();
-    public DbSet<RespuestaEncuesta> RespuestasEncuesta => Set<RespuestaEncuesta>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

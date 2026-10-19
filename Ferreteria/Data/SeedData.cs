@@ -144,7 +144,7 @@ public static class SeedData
             IF COL_LENGTH('Pedidos', 'FechaEntrega') IS NULL ALTER TABLE Pedidos ADD FechaEntrega datetime2 NULL;
             """);
 
-        // Tablas nuevas: contacto, reseñas y encuesta UTAUT
+        // Tablas nuevas: contacto y reseñas
         await db.Database.ExecuteSqlRawAsync("""
             IF OBJECT_ID('MensajesContacto') IS NULL
             CREATE TABLE MensajesContacto (
@@ -172,21 +172,6 @@ public static class SeedData
                 CREATE UNIQUE INDEX IX_Resenas_ProductoId_UsuarioId ON Resenas(ProductoId, UsuarioId) WHERE UsuarioId IS NOT NULL;
                 CREATE INDEX IX_Resenas_UsuarioId ON Resenas(UsuarioId);
             END
-
-            IF OBJECT_ID('RespuestasEncuesta') IS NULL
-            CREATE TABLE RespuestasEncuesta (
-                Id int IDENTITY(1,1) NOT NULL CONSTRAINT PK_RespuestasEncuesta PRIMARY KEY,
-                Fecha datetime2 NOT NULL,
-                RangoEdad nvarchar(20) NULL,
-                Genero nvarchar(20) NULL,
-                FrecuenciaCompraOnline nvarchar(30) NULL,
-                Perfil nvarchar(30) NULL,
-                ED1 int NOT NULL, ED2 int NOT NULL, ED3 int NOT NULL,
-                EE1 int NOT NULL, EE2 int NOT NULL, EE3 int NOT NULL,
-                IS1 int NOT NULL, IS2 int NOT NULL, IS3 int NOT NULL,
-                CF1 int NOT NULL, CF2 int NOT NULL, CF3 int NOT NULL,
-                IU1 int NOT NULL, IU2 int NOT NULL, IU3 int NOT NULL,
-                Comentario nvarchar(500) NULL);
             """);
 
         // Compras como invitado: el pedido puede no tener usuario

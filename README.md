@@ -39,8 +39,7 @@ Tienda online de una ferretería chilena **simulada**, desarrollada como proyect
 | **Cuentas** | Registro con consentimiento informado, inicio de sesión, perfil, historial de pedidos. |
 | **Atención al cliente** | Chatbot *Maestro Bot* (preguntas frecuentes y búsqueda de productos), formulario de contacto, WhatsApp y correo en un botón flotante. |
 | **Recomendaciones** | Según los productos vistos, las compras anteriores y lo que otros clientes compraron junto. Cada sugerencia explica su motivo. |
-| **Panel admin** (`/Admin`) | Resumen de ventas, inventario (productos, ofertas, stock, imágenes), categorías, pedidos por estado con despacho y seguimiento, clientes, mensajes de contacto y resultados de la encuesta. |
-| **Encuesta UTAUT** (`/Encuesta`) | Instrumento de aceptación tecnológica de 15 ítems. El admin ve promedios, gráficos, alfa de Cronbach y correlaciones, y puede **descargar las respuestas en Excel (CSV)**. |
+| **Panel admin** (`/Admin`) | Resumen de ventas, inventario (productos, ofertas, stock, imágenes), categorías, pedidos por estado con despacho y seguimiento, clientes y mensajes de contacto. |
 | **Legal** | Términos y condiciones, política de privacidad y cookies, cambios y devoluciones, créditos de imágenes (Ley 19.496, Ley 19.628 / 21.719, Ley 17.336). |
 | **SEO** | Títulos y descripciones por página, Open Graph, datos estructurados (schema.org), `robots.txt` y `sitemap.xml`. |
 | **Móvil** | Diseño adaptable a cualquier pantalla. |
@@ -111,7 +110,7 @@ dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost,
 
 | Perfil | Correo | Contraseña | Qué puede hacer |
 |---|---|---|---|
-| **Administrador** | `admin@ferreteria.cl` | `Admin123!` *(la que definiste en el paso 2)* | Entrar al **Panel admin** (<https://localhost:7054/Admin>): inventario y stock en *Productos*, categorías, pedidos y despachos, clientes, mensajes y resultados de la encuesta. |
+| **Administrador** | `admin@ferreteria.cl` | `Admin123!` *(la que definiste en el paso 2)* | Entrar al **Panel admin** (<https://localhost:7054/Admin>): inventario y stock en *Productos*, categorías, pedidos y despachos, clientes y mensajes de contacto. |
 | **Cliente** | `cliente@demo.cl` | `Cliente123` | Comprar, ver *Mis pedidos*, editar su perfil y dejar reseñas de productos comprados. **Créala la primera vez** en *Crear cuenta* con esos datos (o con los que quieras). |
 | **Invitado** | — | — | Comprar sin registrarse: agrega productos al carrito y en el checkout continúa como invitado. |
 
@@ -267,11 +266,11 @@ Reconoce intenciones por palabras clave (despacho, pagos, devoluciones, seguimie
 | 8 | Manipulación de campos | Los formularios no pueden fijar Id, fechas, imágenes, montos ni el carrito (`[BindNever]` y copia explícita de campos permitidos). |
 | 9 | Cookies de sesión | `HttpOnly`, `SameSite`, `Secure` y prefijo `__Host-` en producción; la sesión se invalida si cambia la contraseña o el rol. |
 | 10 | Contraseñas | Hash PBKDF2-HMAC-SHA512 con sal y 100.000 iteraciones (Identity v3); mínimo 8 caracteres con mayúscula, minúscula y número; bloqueo de 15 min tras 5 intentos. |
-| 11 | Rate limiting | Límite global de 300 solicitudes/min por IP y límites específicos para login, registro, formularios, chatbot, pago, encuesta y seguimiento. |
-| 12 | Bots | Campo trampa invisible + marca de tiempo firmada en registro, checkout, contacto y encuesta; los pedidos sin pagar se anulan a los 60 min para que nadie bloquee el stock. |
+| 11 | Rate limiting | Límite global de 300 solicitudes/min por IP y límites específicos para login, registro, formularios, chatbot, pago y seguimiento. |
+| 12 | Bots | Campo trampa invisible + marca de tiempo firmada en registro, checkout y contacto; los pedidos sin pagar se anulan a los 60 min para que nadie bloquee el stock. |
 | 13 | Consultas parametrizadas | Todo el acceso a datos usa Entity Framework (consultas parametrizadas); no hay SQL armado con datos del usuario. |
 | 14 | Validación de entradas | Anotaciones en todos los formularios, RUT con dígito verificador, listas blancas para opciones, largos máximos y límite de tamaño de las solicitudes. |
-| 15 | Sanitización | Razor codifica toda salida HTML; los textos libres se limpian de caracteres de control; el CSV exportado neutraliza fórmulas de Excel. |
+| 15 | Sanitización | Razor codifica toda salida HTML; los textos libres se limpian de caracteres de control. |
 | 16 | Archivos | Imágenes subidas: solo JPG/PNG/WEBP/GIF, máx. 2 MB, firma binaria verificada y nombre aleatorio. |
 | 17 | Solo datos necesarios | El chatbot y el seguimiento devuelven lo justo; las reseñas muestran nombre e inicial; el registro no revela si un correo ya existe; los errores no muestran detalles internos. |
 | 18 | Security headers | CSP con nonce, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP, CORP y HSTS. |
@@ -294,8 +293,7 @@ Los puntos *"key pública para la base de datos"* y *"Row-Level Security"* corre
     ├── appsettings.json               Configuración pública (sin secretos)
     ├── Models/
     │   ├── RutChilenoAttribute.cs     Validación de RUT con dígito verificador
-    │   ├── Entidades.cs               Usuario, Categoria, Producto, Pedido, Resena, MensajeContacto, RespuestaEncuesta
-    │   ├── Encuesta.cs                Instrumento UTAUT (constructos e ítems)
+    │   ├── Entidades.cs               Usuario, Categoria, Producto, Pedido, Resena, MensajeContacto
     │   └── ViewModels/                Modelos de las vistas y formularios
     ├── Data/
     │   ├── ApplicationDbContext.cs    DbContext + Fluent API
@@ -311,7 +309,7 @@ Los puntos *"key pública para la base de datos"* y *"Row-Level Security"* corre
     │   ├── CifradoDatos.cs            Cifrado de RUT, teléfonos y direcciones en la base
     │   ├── ProteccionBots.cs          Anti-bots, rol Admin forzado y anulación de pedidos impagos
     │   └── CarritoService.cs · Formato.cs · IdentityErrorDescriberEs.cs
-    ├── Controllers/                   Tienda, cuenta, checkout, pago, contacto, chatbot, encuesta, reseñas, info legal, SEO
+    ├── Controllers/                   Tienda, cuenta, checkout, pago, contacto, chatbot, reseñas, info legal, SEO
     ├── Areas/Admin/                   Panel de administración
     ├── Views/                         Vistas Razor
     └── wwwroot/                       CSS, JS, imágenes, manifest

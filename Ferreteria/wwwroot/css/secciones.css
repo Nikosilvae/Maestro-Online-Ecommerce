@@ -1,6 +1,6 @@
 /* =====================================================================
    El Maestro Online — páginas informativas y legales, contacto,
-   recomendaciones, reseñas, encuesta UTAUT, banner de cookies y chatbot
+   recomendaciones, reseñas, banner de cookies y chatbot
    ===================================================================== */
 .cabecera-info { background: linear-gradient(135deg, var(--carbon), var(--carbon-3)); color: #fff; border-radius: 1.4rem; padding: 2rem 1.8rem; position: relative; overflow: hidden; }
 .cabecera-info::after { content: ""; position: absolute; right: -60px; top: -80px; width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(circle, rgba(255,106,19,.4), transparent 70%); }
@@ -63,25 +63,6 @@
 .selector-estrellas input:focus-visible + label { outline: 2px solid var(--naranja); border-radius: 4px; }
 .barra-calificacion { height: 8px; background: #eee; border-radius: 8px; overflow: hidden; }
 .barra-calificacion div { height: 100%; background: #f5a623; }
-
-/* ---------------- Encuesta (escala Likert) ---------------- */
-.pregunta-likert { background: #fff; border-radius: var(--radio); box-shadow: var(--sombra-1); padding: 1.1rem 1.2rem; margin-bottom: .8rem; border: 2px solid transparent; transition: border-color .2s; }
-.pregunta-likert.falta { border-color: #dc3545; }
-.opciones-likert { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4rem; margin-top: .7rem; position: relative; }
-.opciones-likert input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.opciones-likert label { display: flex; flex-direction: column; align-items: center; gap: .2rem; text-align: center; font-size: .72rem; color: var(--gris-texto); border: 2px solid var(--borde); border-radius: .7rem; padding: .5rem .2rem; cursor: pointer; transition: all .15s; height: 100%; }
-.opciones-likert label strong { font-size: 1.1rem; color: var(--carbon); }
-.opciones-likert input:checked + label { border-color: var(--naranja); background: var(--naranja-suave); color: var(--naranja-oscuro); }
-.opciones-likert input:focus-visible + label { outline: 2px solid var(--naranja); }
-.opciones-likert label:hover { border-color: var(--naranja); }
-@media (max-width: 575px) { .opciones-likert label span { display: none; } }
-.chip-constructo { display: inline-block; background: var(--carbon); color: #fff; border-radius: .4rem; padding: .1rem .5rem; font-size: .75rem; font-weight: 700; letter-spacing: .05em; }
-.progreso-encuesta { position: sticky; top: 70px; z-index: 5; background: var(--gris-fondo); padding: .6rem 0; }
-.barra-resultado { height: 22px; background: #eee; border-radius: .5rem; overflow: hidden; }
-.barra-resultado div { height: 100%; background: linear-gradient(90deg, var(--naranja), var(--amarillo)); border-radius: .5rem; color: #3a1d00; font-size: .75rem; font-weight: 700; display: flex; align-items: center; justify-content: flex-end; padding-right: .4rem; }
-.apilada { display: flex; height: 22px; border-radius: .4rem; overflow: hidden; font-size: .68rem; font-weight: 700; color: #fff; }
-.apilada div { display: flex; align-items: center; justify-content: center; min-width: 0; overflow: hidden; }
-.likert-1 { background: #c0392b; } .likert-2 { background: #e67e22; } .likert-3 { background: #b9b6ae; } .likert-4 { background: #58b368; } .likert-5 { background: #1e8449; }
 
 /* ---------------- Banner de cookies ---------------- */
 .banner-cookies { position: fixed; left: 1rem; bottom: 1rem; z-index: 1085; max-width: 420px; background: var(--carbon); color: rgba(255,255,255,.85); border-radius: 1rem; padding: 1rem 1.1rem; box-shadow: var(--sombra-2); font-size: .85rem; animation: subir .5s var(--ease) both 1s; opacity: 0; transform: translateY(20px); }
