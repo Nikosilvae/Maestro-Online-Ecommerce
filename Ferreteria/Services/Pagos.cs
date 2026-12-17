@@ -27,6 +27,12 @@ public class ResultadoPago
     /// <summary>No se pudo saber el resultado (sin comunicación con la pasarela). El pedido no debe cambiar de estado.</summary>
     public const string ErrorComunicacion = "ERROR_COMUNICACION";
 
+    /// <summary>La transacción existe, pero el cliente no ha terminado de pagar (no hay cargo).</summary>
+    public const string EnCurso = "INITIALIZED";
+
+    /// <summary>La pasarela no reconoce la transacción (nunca existió o ya expiró).</summary>
+    public const string NoEncontrada = "ERROR";
+
     public bool Aprobado { get; set; }
     public int Monto { get; set; }
     public string? OrdenCompra { get; set; }
@@ -36,6 +42,8 @@ public class ResultadoPago
     public int? Cuotas { get; set; }
     public int CodigoRespuesta { get; set; }
     public string? Estado { get; set; }
+
+    public static ResultadoPago SinResultado(string estado) => new() { Aprobado = false, CodigoRespuesta = -1, Estado = estado };
 }
 
 /// <summary>Abstracción de la pasarela de pago, para poder cambiar Webpay por otra (o por el simulador).</summary>
@@ -44,6 +52,12 @@ public interface IPasarelaPago
     string Nombre { get; }
     Task<TransaccionCreada> CrearTransaccionAsync(string ordenCompra, string idSesion, int monto, string urlRetorno);
     Task<ResultadoPago> ConfirmarTransaccionAsync(string token);
+
+    /// <summary>Consulta el estado real de una transacción sin confirmarla.</summary>
+    Task<ResultadoPago> ConsultarEstadoAsync(string token);
+
+    /// <summary>Devuelve el monto completo de un pago aprobado. Se puede repetir: si ya estaba devuelto, responde true.</summary>
+    Task<bool> DevolverAsync(string token, int monto);
 }
 
 /// <summary>
@@ -98,8 +112,7 @@ public class WebpayPlusService : IPasarelaPago
     public async Task<ResultadoPago> ConfirmarTransaccionAsync(string token)
     {
         // El token viene del navegador: se valida su formato antes de usarlo en la URL
-        if (string.IsNullOrWhiteSpace(token) || token.Length > 100 || !token.All(char.IsLetterOrDigit))
-            return new ResultadoPago { Aprobado = false, CodigoRespuesta = -1, Estado = ResultadoPago.ErrorComunicacion };
+        if (!FormatoValido(token)) return ResultadoPago.SinResultado(ResultadoPago.ErrorComunicacion);
 
         // 1) Commit: PUT sin cuerpo a /transactions/{token}
         try
@@ -125,8 +138,12 @@ public class WebpayPlusService : IPasarelaPago
         return await ConsultarEstadoAsync(token);
     }
 
-    private async Task<ResultadoPago> ConsultarEstadoAsync(string token)
+    private static bool FormatoValido(string? token) =>
+        !string.IsNullOrWhiteSpace(token) && token.Length <= 100 && token.All(char.IsLetterOrDigit);
+
+    public async Task<ResultadoPago> ConsultarEstadoAsync(string token)
     {
+        if (!FormatoValido(token)) return ResultadoPago.SinResultado(ResultadoPago.ErrorComunicacion);
         try
         {
             using var respuesta = await _http.GetAsync($"{RutaApi}/{Uri.EscapeDataString(token)}");
@@ -134,24 +151,47 @@ public class WebpayPlusService : IPasarelaPago
             if (!respuesta.IsSuccessStatusCode)
             {
                 _logger.LogWarning("Webpay status falló ({Status}): {Body}", (int)respuesta.StatusCode, texto);
-                // 4xx: el token no existe o expiró sin pagarse → rechazo. 5xx: no se sabe → pendiente.
-                return new ResultadoPago
-                {
-                    Aprobado = false, CodigoRespuesta = -1,
-                    Estado = (int)respuesta.StatusCode >= 500 ? ResultadoPago.ErrorComunicacion : "ERROR"
-                };
+                // 404/422: el token no existe o expiró. El resto (5xx, llaves incorrectas, límite de solicitudes): no se sabe.
+                return ResultadoPago.SinResultado((int)respuesta.StatusCode is 404 or 422
+                    ? ResultadoPago.NoEncontrada : ResultadoPago.ErrorComunicacion);
             }
-            var d = JsonSerializer.Deserialize<RespuestaCommit>(texto, Json)!;
-            // INITIALIZED = el cliente aún no termina de pagar: no se toca el pedido
-            if (d.Status == "INITIALIZED")
-                return new ResultadoPago { Aprobado = false, CodigoRespuesta = -1, Estado = ResultadoPago.ErrorComunicacion };
-            return Mapear(d);
+            return Mapear(JsonSerializer.Deserialize<RespuestaCommit>(texto, Json)!);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
             _logger.LogError(ex, "Sin comunicación con Webpay al consultar el estado");
-            return new ResultadoPago { Aprobado = false, CodigoRespuesta = -1, Estado = ResultadoPago.ErrorComunicacion };
+            return ResultadoPago.SinResultado(ResultadoPago.ErrorComunicacion);
         }
+    }
+
+    /// <summary>
+    /// POST /transactions/{token}/refunds por el monto total. Transbank responde REVERSED (mismo día) o NULLIFIED.
+    /// Antes se consulta el estado: si un intento anterior sí llegó a Transbank, no se pide la devolución otra vez.
+    /// </summary>
+    public async Task<bool> DevolverAsync(string token, int monto)
+    {
+        var actual = await ConsultarEstadoAsync(token);
+        if (actual.Estado is "REVERSED" or "NULLIFIED") return true;
+        if (actual.Estado == ResultadoPago.ErrorComunicacion) return false;
+
+        try
+        {
+            var cuerpo = JsonSerializer.Serialize(new { amount = monto });
+            using var respuesta = await _http.PostAsync($"{RutaApi}/{Uri.EscapeDataString(token)}/refunds",
+                new StringContent(cuerpo, Encoding.UTF8, "application/json"));
+            var texto = await respuesta.Content.ReadAsStringAsync();
+            if (respuesta.IsSuccessStatusCode)
+            {
+                var d = JsonSerializer.Deserialize<RespuestaDevolucion>(texto, Json)!;
+                if (d.Type == "REVERSED" || (d.Type == "NULLIFIED" && d.ResponseCode == 0)) return true;
+            }
+            _logger.LogError("Webpay no aceptó la devolución ({Status}): {Body}", (int)respuesta.StatusCode, texto);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _logger.LogError(ex, "Sin comunicación con Webpay al devolver el pago");
+        }
+        return false;
     }
 
     private static ResultadoPago Mapear(RespuestaCommit d) => new()
@@ -187,6 +227,12 @@ public class WebpayPlusService : IPasarelaPago
         [JsonPropertyName("installments_number")] public int? InstallmentsNumber { get; set; }
     }
 
+    private class RespuestaDevolucion
+    {
+        [JsonPropertyName("type")] public string? Type { get; set; }
+        [JsonPropertyName("response_code")] public int? ResponseCode { get; set; }
+    }
+
     private class DetalleTarjeta
     {
         [JsonPropertyName("card_number")] public string? CardNumber { get; set; }
@@ -203,7 +249,8 @@ public class PagoSimuladoService : IPasarelaPago
     private static readonly Dictionary<string, (string Orden, int Monto, bool? Aprobado)> Tokens = new();
     private static readonly object Candado = new();
 
-    public string Nombre => "Simulado";
+    public const string NombrePasarela = "Simulado";
+    public string Nombre => NombrePasarela;
 
     public Task<TransaccionCreada> CrearTransaccionAsync(string ordenCompra, string idSesion, int monto, string urlRetorno)
     {
@@ -227,6 +274,15 @@ public class PagoSimuladoService : IPasarelaPago
         lock (Candado)
             return Tokens.TryGetValue(token, out var t) ? (t.Orden, t.Monto) : null;
     }
+
+    public Task<ResultadoPago> ConsultarEstadoAsync(string token)
+    {
+        // Los tokens viven en memoria: si la tienda se reinició, ya no existen (y nunca hubo un cargo real)
+        lock (Candado)
+            return Task.FromResult(ResultadoPago.SinResultado(Tokens.ContainsKey(token) ? ResultadoPago.EnCurso : ResultadoPago.NoEncontrada));
+    }
+
+    public Task<bool> DevolverAsync(string token, int monto) => Task.FromResult(true); // no hay dinero real que devolver
 
     public Task<ResultadoPago> ConfirmarTransaccionAsync(string token)
     {

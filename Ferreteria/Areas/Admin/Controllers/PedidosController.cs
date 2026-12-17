@@ -72,8 +72,15 @@ public class PedidosController : Controller
                 pedido.FechaEntrega = DateTime.Now;
 
             pedido.Estado = siguiente.Value;
-            await _db.SaveChangesAsync();
-            TempData["Exito"] = $"Pedido {pedido.OrdenCompra} ahora está \"{pedido.Estado.Nombre()}\".";
+            try
+            {
+                await _db.SaveChangesAsync();
+                TempData["Exito"] = $"Pedido {pedido.OrdenCompra} ahora está \"{pedido.Estado.Nombre()}\".";
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                TempData["Error"] = "El pedido cambió de estado mientras lo editabas. Revisa su estado actual.";
+            }
         }
         return RedirectToAction(nameof(Detalle), new { id });
     }
@@ -88,15 +95,46 @@ public class PedidosController : Controller
         {
             TempData["Error"] = "Este pedido ya no se puede anular.";
         }
+        else if (pedido.Estado == EstadoPedido.PendientePago)
+        {
+            switch (await _pedidos.AnularPendienteAsync(pedido))
+            {
+                case ResultadoAnulacion.Anulado:
+                    TempData["Exito"] = "Pedido anulado y stock devuelto."; break;
+                case ResultadoAnulacion.EstabaPagado:
+                    TempData["Aviso"] = "El pedido no se anuló porque su pago ya fue procesado. Si aún quieres anularlo, hazlo de nuevo y se devolverá el dinero."; break;
+                default:
+                    TempData["Error"] = "No pudimos consultar el pago con la pasarela, así que el pedido no se anuló. Intenta en unos minutos."; break;
+            }
+        }
         else
         {
-            var estabaPagado = pedido.Estado != EstadoPedido.PendientePago;
             await _pedidos.AnularAsync(pedido);
-            TempData["Aviso"] = estabaPagado
-                ? "Pedido anulado y stock devuelto. Recuerda gestionar la devolución del dinero en el portal de Transbank."
-                : "Pedido anulado y stock devuelto.";
+            if (pedido.Estado != EstadoPedido.Anulado)
+                TempData["Error"] = "El pedido cambió de estado mientras lo anulabas. Revisa su estado actual.";
+            else
+                await DevolverAsync(pedido);
         }
         return RedirectToAction(nameof(Detalle), new { id });
+    }
+
+    /// <summary>Reintenta una devolución que quedó pendiente.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Devolver(int id)
+    {
+        var pedido = await _db.Pedidos.FindAsync(id);
+        if (pedido is null) return NotFound();
+        if (pedido.EstadoDevolucion is null) TempData["Error"] = "Este pedido no tiene dinero por devolver.";
+        else await DevolverAsync(pedido);
+        return RedirectToAction(nameof(Detalle), new { id });
+    }
+
+    private async Task DevolverAsync(Pedido pedido)
+    {
+        if (await _pedidos.DevolverPagoAsync(pedido))
+            TempData["Exito"] = "Pedido anulado, stock devuelto y dinero devuelto al cliente.";
+        else
+            TempData["Error"] = "El pedido está anulado, pero no se pudo devolver el dinero. Reintenta la devolución o gestiónala en el portal de Transbank.";
     }
 
     public static EstadoPedido? SiguienteEstado(Pedido p) => p.Estado switch

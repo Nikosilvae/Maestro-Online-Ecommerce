@@ -69,6 +69,22 @@ public class PagoController : Controller
             await _db.SaveChangesAsync();
         }
 
+        // Reintento: si el intento anterior sí se cobró (falló solo la confirmación), no se vuelve a cobrar
+        if (!string.IsNullOrEmpty(pedido.TokenPago))
+        {
+            var anterior = await _pasarela.ConsultarEstadoAsync(pedido.TokenPago);
+            if (anterior.Estado == ResultadoPago.ErrorComunicacion)
+            {
+                TempData["Error"] = "No pudimos conectar con el medio de pago. Intenta nuevamente en unos minutos.";
+                return RedirectToAction(nameof(Resultado), Ruta(pedido));
+            }
+            if (anterior.Aprobado)
+            {
+                await _pedidos.AplicarResultadoPagoAsync(pedido, anterior, _pasarela.Nombre);
+                return RedirectToAction(nameof(Resultado), Ruta(pedido));
+            }
+        }
+
         var urlRetorno = Url.Action(nameof(Retorno), "Pago", null, Request.Scheme)!;
         try
         {
@@ -116,7 +132,7 @@ public class PagoController : Controller
             {
                 var resultado = await _pasarela.ConfirmarTransaccionAsync(tokenWs);
                 await _pedidos.AplicarResultadoPagoAsync(pedido, resultado, _pasarela.Nombre);
-                if (resultado.Estado == ResultadoPago.ErrorComunicacion)
+                if (resultado.Estado is ResultadoPago.ErrorComunicacion or ResultadoPago.EnCurso)
                     TempData["Aviso"] = "Estamos verificando tu pago con el banco. Si se hizo el cargo, tu pedido quedará pagado: puedes revisarlo en unos minutos.";
             }
             return RedirectToAction(nameof(Resultado), Ruta(pedido));

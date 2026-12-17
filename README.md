@@ -238,7 +238,8 @@ Cliente              Tienda (ASP.NET Core)                      Transbank
 - **El stock se reserva al crear el pedido** con `UPDATE … WHERE Stock >= cantidad`, así dos personas no pueden comprar la última unidad a la vez. Si el pago falla o se anula, el stock vuelve.
 - **El monto siempre sale de la base de datos**, nunca del navegador, y se compara con lo que confirma Transbank.
 - **Los cambios de estado del pedido son atómicos**: confirmaciones simultáneas (doble clic, recarga) no pueden anular un pago aprobado ni devolver el stock dos veces.
-- **Si se corta la comunicación con Transbank**, se consulta el estado real de la transacción antes de cambiar el pedido.
+- **Si se corta la comunicación con Transbank**, se consulta el estado real de la transacción antes de cambiar el pedido, de reintentar el pago o de anular un pedido vencido.
+- **Al anular un pedido pagado** desde el panel, se pide a Transbank la devolución total. Si falla, queda como *Devolución pendiente* y se puede reintentar.
 - **El detalle del pedido guarda el nombre y el precio** del momento de la compra.
 - **Precios en pesos chilenos** (`int`, con IVA incluido).
 

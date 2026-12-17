@@ -134,6 +134,13 @@ public enum TipoEntrega
     [Display(Name = "Retiro en tienda")] RetiroEnTienda = 1
 }
 
+/// <summary>Devolución del dinero de un pedido que se anuló después de pagarse.</summary>
+public enum EstadoDevolucion
+{
+    [Display(Name = "Devolución pendiente")] Pendiente = 1,
+    [Display(Name = "Dinero devuelto")] Realizada = 2
+}
+
 public class Pedido
 {
     public int Id { get; set; }
@@ -166,6 +173,8 @@ public class Pedido
 
     public DateTime Fecha { get; set; } = DateTime.Now;
 
+    /// <summary>Con control de concurrencia: si otra solicitud cambió el estado, SaveChanges falla en vez de sobrescribirlo.</summary>
+    [ConcurrencyCheck]
     public EstadoPedido Estado { get; set; } = EstadoPedido.PendientePago;
 
     public TipoEntrega TipoEntrega { get; set; }
@@ -226,6 +235,10 @@ public class Pedido
     public int? Cuotas { get; set; }
 
     public DateTime? FechaPago { get; set; }
+
+    /// <summary>Null si no corresponde devolver dinero.</summary>
+    public EstadoDevolucion? EstadoDevolucion { get; set; }
+    public DateTime? FechaDevolucion { get; set; }
 
     public ICollection<DetallePedido> Detalles { get; set; } = new List<DetallePedido>();
 }
