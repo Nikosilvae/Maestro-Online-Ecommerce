@@ -166,6 +166,8 @@ else
     // Las llaves de Transbank nunca van en el repositorio: secretos de usuario (desarrollo) o variables de entorno
     if (string.IsNullOrWhiteSpace(builder.Configuration["Pagos:CodigoComercio"]) || string.IsNullOrWhiteSpace(builder.Configuration["Pagos:ApiKeySecret"]))
         throw new InvalidOperationException("Pagos:Modo = \"Webpay\" requiere Pagos:CodigoComercio y Pagos:ApiKeySecret (ver README, sección Webpay).");
+    if (Seguridad.OrigenHttps(builder.Configuration["Pagos:WebpayUrlBase"]) is null)
+        throw new InvalidOperationException("Pagos:WebpayUrlBase debe ser una dirección HTTPS válida (ej: https://webpay3gint.transbank.cl).");
     builder.Services.AddHttpClient<IPasarelaPago, WebpayPlusService>(c => c.Timeout = TimeSpan.FromSeconds(30));
 }
 

@@ -321,6 +321,6 @@ public class PedidoService
     }
 
     private static string GenerarOrdenCompra() =>
-        // Ej: F240924153012-4821 (máx. 26 caracteres, exigido por Webpay)
-        $"F{DateTime.Now:yyMMddHHmmss}-{Random.Shared.Next(1000, 9999)}";
+        // Ej: F240924153012-7KQ2MXRT (máx. 26 caracteres, exigido por Webpay). Sin letras ni números que se confundan (0/O, 1/I).
+        $"F{DateTime.Now:yyMMddHHmmss}-{System.Security.Cryptography.RandomNumberGenerator.GetString("23456789ABCDEFGHJKLMNPQRSTUVWXYZ", 8)}";
 }

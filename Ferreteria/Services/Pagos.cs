@@ -173,6 +173,13 @@ public class WebpayPlusService : IPasarelaPago
         var actual = await ConsultarEstadoAsync(token);
         if (actual.Estado is "REVERSED" or "NULLIFIED") return true;
         if (actual.Estado == ResultadoPago.ErrorComunicacion) return false;
+        if (actual.Estado == ResultadoPago.EnCurso)
+        {
+            _logger.LogWarning("Se pidió devolver un pago que nunca se completó: no hay cargo que devolver");
+            return false;
+        }
+        // Si la pasarela no encuentra la transacción se intenta igual: Transbank solo permite consultar el estado
+        // durante 7 días, pero un pago más antiguo todavía se puede devolver.
 
         try
         {

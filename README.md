@@ -68,7 +68,7 @@ Para probarlo en Windows (la forma recomendada y probada) necesitas instalar:
 | **SQL Server LocalDB** | Base de datos local | Viene con **Visual Studio 2022** (carga de trabajo *"Desarrollo de ASP.NET y web"*) o con el [instalador de SQL Server Express](https://www.microsoft.com/es-es/sql-server/sql-server-downloads) → *Descargar medios* → **LocalDB** | `sqllocaldb info` → debe aparecer `MSSQLLocalDB` |
 | Editor *(opcional)* | Ver y editar el código | Visual Studio 2022 o VS Code con la extensión *C# Dev Kit* | — |
 
-**No hay que instalar nada más.** Los paquetes NuGet (Entity Framework Core 8.0.31 y ASP.NET Core Identity 8.0.31) se descargan solos al compilar, y Bootstrap, jQuery y el resto de las librerías del navegador ya vienen dentro del proyecto (`wwwroot/lib`). La tienda funciona sin internet, salvo el modo Webpay.
+**No hay que instalar nada más.** Los paquetes NuGet (Entity Framework Core 8.0.34 y ASP.NET Core Identity 8.0.34) se descargan solos al compilar, y Bootstrap, jQuery y el resto de las librerías del navegador ya vienen dentro del proyecto (`wwwroot/lib`). La tienda funciona sin internet, salvo el modo Webpay.
 
 > En Mac o Linux no existe LocalDB: usa la [alternativa con Docker](#6-alternativa-docker-windows-mac-o-linux) o un SQL Server en Docker (al final de la sección 3).
 
@@ -257,6 +257,14 @@ Combina, de la señal más fuerte a la más débil:
 ### Chatbot (`Services/ChatbotService.cs`)
 
 Reconoce intenciones por palabras clave (despacho, pagos, devoluciones, seguimiento, horarios, cuenta, cotizaciones…), sin importar tildes ni mayúsculas, y busca productos en el catálogo ("busco un taladro"). No depende de servicios externos. Si no entiende la pregunta, deriva a WhatsApp o al formulario de contacto.
+
+### Pruebas automáticas (`Ferreteria.Tests`)
+
+```bash
+dotnet test Ferreteria.sln
+```
+
+Requieren Docker abierto: las pruebas de pedidos levantan un SQL Server temporal, que se borra al terminar. No usan la base de datos de la tienda ni se conectan a Transbank. Sin Docker se pueden ejecutar las demás con `dotnet test Ferreteria.sln --filter "Categoria!=BaseDeDatos"`.
 
 ---
 
