@@ -60,6 +60,9 @@ builder.Services
     .AddDefaultTokenProviders()
     .AddErrorDescriber<IdentityErrorDescriberEs>();
 
+// Los enlaces para restablecer la contraseña duran 1 hora
+builder.Services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(1));
+
 // Si cambia la contraseña o el rol, las sesiones abiertas se invalidan en máximo 5 minutos
 builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(5));
 
@@ -136,6 +139,14 @@ builder.Services.AddHttpsRedirection(o => o.RedirectStatusCode = StatusCodes.Sta
 // ---------- Servicios de la aplicación ----------
 builder.Services.Configure<OpcionesTienda>(builder.Configuration.GetSection("Tienda"));
 builder.Services.Configure<OpcionesPago>(builder.Configuration.GetSection("Pagos"));
+builder.Services.Configure<OpcionesCorreo>(builder.Configuration.GetSection("Correo"));
+// Los enlaces de los correos no pueden depender de la dirección de la solicitud, que se puede falsificar
+if (!esDesarrollo && !string.IsNullOrWhiteSpace(builder.Configuration["Correo:Servidor"]) && string.IsNullOrWhiteSpace(builder.Configuration["Tienda:UrlPublica"]))
+    throw new InvalidOperationException("Correo:Servidor requiere Tienda:UrlPublica (ej: https://www.mitienda.cl) para armar los enlaces de los correos.");
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<ColaCorreos>();
+builder.Services.AddHostedService<EnvioCorreos>();
+builder.Services.AddScoped<CorreosTienda>();
 builder.Services.AddScoped<CarritoService>();
 builder.Services.AddScoped<PedidoService>();
 builder.Services.AddScoped<RecomendacionService>();

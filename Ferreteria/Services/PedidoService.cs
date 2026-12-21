@@ -15,6 +15,8 @@ public class OpcionesTienda
     public string Direccion { get; set; } = "Santiago, Chile";
     public int CostoDespacho { get; set; } = 4990;
     public int DespachoGratisDesde { get; set; } = 50000;
+    /// <summary>Dirección pública de la tienda, para los enlaces de los correos (ej: https://www.mitienda.cl).</summary>
+    public string UrlPublica { get; set; } = "";
 }
 
 /// <summary>Qué pasó al intentar anular un pedido que figura sin pagar.</summary>
@@ -30,12 +32,14 @@ public class PedidoService
     private readonly CarritoService _carrito;
     private readonly OpcionesTienda _opciones;
     private readonly IPasarelaPago _pasarela;
+    private readonly CorreosTienda _correos;
 
     private readonly ILogger<PedidoService> _logger;
 
     public PedidoService(ApplicationDbContext db, CarritoService carrito, Microsoft.Extensions.Options.IOptions<OpcionesTienda> opciones,
-        IPasarelaPago pasarela, ILogger<PedidoService> logger)
+        IPasarelaPago pasarela, CorreosTienda correos, ILogger<PedidoService> logger)
     {
+        _correos = correos;
         _pasarela = pasarela;
         _logger = logger;
         _db = db;
@@ -168,6 +172,7 @@ public class PedidoService
                     .SetProperty(p => p.Cuotas, resultado.Cuotas));
             await _db.Entry(pedido).ReloadAsync();
             if (filas == 0) await RegistrarPagoTardioAsync(pedido, resultado, metodo, ahora);
+            else await _correos.PagoConfirmadoAsync(pedido);
         }
         else
         {
@@ -240,12 +245,27 @@ public class PedidoService
         }
 
         var ahora = DateTime.Now;
-        await _db.Pedidos
+        var filas = await _db.Pedidos
             .Where(p => p.Id == pedido.Id && p.EstadoDevolucion == EstadoDevolucion.Pendiente)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(p => p.EstadoDevolucion, EstadoDevolucion.Realizada)
                 .SetProperty(p => p.FechaDevolucion, ahora));
         await _db.Entry(pedido).ReloadAsync();
+        if (filas > 0) await _correos.DevolucionRealizadaAsync(pedido);
+        return true;
+    }
+
+    /// <summary>Avisa al cliente que puede retirar su pedido en la tienda. Solo una vez por pedido.</summary>
+    public async Task<bool> AvisarRetiroAsync(Pedido pedido)
+    {
+        var ahora = DateTime.Now;
+        var filas = await _db.Pedidos
+            .Where(p => p.Id == pedido.Id && p.Estado == EstadoPedido.EnPreparacion
+                        && p.TipoEntrega == TipoEntrega.RetiroEnTienda && p.FechaListoRetiro == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.FechaListoRetiro, ahora));
+        if (filas == 0) return false;
+        await _db.Entry(pedido).ReloadAsync();
+        await _correos.ListoParaRetiroAsync(pedido);
         return true;
     }
 

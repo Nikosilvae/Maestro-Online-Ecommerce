@@ -13,9 +13,11 @@ public class PedidosController : Controller
 {
     private readonly ApplicationDbContext _db;
     private readonly PedidoService _pedidos;
+    private readonly CorreosTienda _correos;
 
-    public PedidosController(ApplicationDbContext db, PedidoService pedidos)
+    public PedidosController(ApplicationDbContext db, PedidoService pedidos, CorreosTienda correos)
     {
+        _correos = correos;
         _db = db;
         _pedidos = pedidos;
     }
@@ -76,12 +78,24 @@ public class PedidosController : Controller
             {
                 await _db.SaveChangesAsync();
                 TempData["Exito"] = $"Pedido {pedido.OrdenCompra} ahora está \"{pedido.Estado.Nombre()}\".";
+                if (pedido.Estado == EstadoPedido.Despachado) await _correos.DespachadoAsync(pedido);
             }
             catch (DbUpdateConcurrencyException)
             {
                 TempData["Error"] = "El pedido cambió de estado mientras lo editabas. Revisa su estado actual.";
             }
         }
+        return RedirectToAction(nameof(Detalle), new { id });
+    }
+
+    /// <summary>Avisa por correo que un pedido con retiro en tienda ya se puede pasar a buscar.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> AvisarRetiro(int id)
+    {
+        var pedido = await _db.Pedidos.FindAsync(id);
+        if (pedido is null) return NotFound();
+        if (await _pedidos.AvisarRetiroAsync(pedido)) TempData["Exito"] = "Pedido marcado como listo para retiro. Le avisaremos al cliente por correo.";
+        else TempData["Error"] = "Solo se puede avisar una vez, y con el pedido en preparación.";
         return RedirectToAction(nameof(Detalle), new { id });
     }
 

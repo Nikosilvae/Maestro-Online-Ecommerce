@@ -5,6 +5,7 @@ namespace Ferreteria.Services;
 /// <summary>Mensajes de error de Identity traducidos al español.</summary>
 public class IdentityErrorDescriberEs : IdentityErrorDescriber
 {
+    public override IdentityError InvalidToken() => new() { Code = nameof(InvalidToken), Description = "El enlace no es válido, ya se usó o venció. Pide uno nuevo." };
     public override IdentityError DuplicateEmail(string email) =>
         new() { Code = nameof(DuplicateEmail), Description = MensajeCuentaNoDisponible };
 

@@ -126,6 +126,35 @@ public class LoginVM
     public string? ReturnUrl { get; set; }
 }
 
+public class OlvideClaveVM
+{
+    [Required(ErrorMessage = "Ingresa tu correo")]
+    [EmailAddress(ErrorMessage = "Correo inválido")]
+    [StringLength(256)]
+    [Display(Name = "Correo electrónico")]
+    public string Email { get; set; } = "";
+}
+
+public class RestablecerClaveVM
+{
+    [Required]
+    public string Id { get; set; } = "";
+
+    [Required]
+    public string Token { get; set; } = "";
+
+    [Required(ErrorMessage = "Ingresa una contraseña")]
+    [StringLength(100, MinimumLength = 8, ErrorMessage = "La contraseña debe tener al menos 8 caracteres")]
+    [DataType(DataType.Password)]
+    [Display(Name = "Nueva contraseña")]
+    public string Password { get; set; } = "";
+
+    [DataType(DataType.Password)]
+    [Compare(nameof(Password), ErrorMessage = "Las contraseñas no coinciden")]
+    [Display(Name = "Repetir contraseña")]
+    public string ConfirmarPassword { get; set; } = "";
+}
+
 public class RegistroVM
 {
     [Required(ErrorMessage = "Ingresa tu nombre")]

@@ -8,7 +8,7 @@
     var pasos = new List<(EstadoPedido Estado, string Titulo, string Detalle)>
     {
         (EstadoPedido.Pagado, "Pago confirmado", Model.FechaPago?.ToString("dd-MM-yyyy HH:mm") ?? "Esperando la confirmación de Webpay"),
-        (EstadoPedido.EnPreparacion, "En preparación", "Estamos armando tu pedido en bodega"),
+        (EstadoPedido.EnPreparacion, "En preparación", Model.FechaListoRetiro is { } fl ? $"Listo para retirar en tienda desde el {fl:dd-MM-yyyy HH:mm}" : "Estamos armando tu pedido en bodega"),
     };
     if (esDespacho)
         pasos.Add((EstadoPedido.Despachado, "Despachado",
