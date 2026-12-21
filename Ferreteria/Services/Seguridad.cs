@@ -21,7 +21,6 @@ public static class Seguridad
     public const string PoliticaFormularios = "formularios";
     public const string PoliticaChatbot = "chatbot";
     public const string PoliticaPagos = "pagos";
-    public const string PoliticaEncuesta = "encuesta";
     public const string PoliticaConsultas = "consultas";
 
     private static string Ip(HttpContext c) => c.Connection.RemoteIpAddress?.ToString() ?? "desconocida";
@@ -41,7 +40,6 @@ public static class Seguridad
             Ventana(o, PoliticaFormularios, 10, TimeSpan.FromMinutes(10)); // contacto, reseñas
             Ventana(o, PoliticaChatbot, 30, TimeSpan.FromMinutes(1));
             Ventana(o, PoliticaPagos, 120, TimeSpan.FromMinutes(5));     // páginas de pago (incluye recargas y reintentos)
-            Ventana(o, PoliticaEncuesta, 40, TimeSpan.FromHours(1));      // permite aplicar la encuesta en un mismo equipo
             Ventana(o, PoliticaConsultas, 20, TimeSpan.FromMinutes(5));    // seguimiento de pedidos (evita adivinar códigos)
             // Límite global: 300 solicitudes por minuto por IP en todo el sitio (frena scraping y abuso).
             // Los archivos estáticos (CSS, JS, imágenes) se sirven antes y no cuentan.
