@@ -29,7 +29,7 @@
         }
         @if (anulable)
         {
-            <form asp-action="Anular" asp-route-id="@Model.Id" method="post" data-confirmar="¿Anular el pedido y devolver el stock?">
+            <form asp-action="Anular" asp-route-id="@Model.Id" method="post" data-confirmar="@(Model.FechaPago.HasValue ? "¿Anular el pedido, devolver el stock y devolver el dinero al cliente?" : "¿Anular el pedido y devolver el stock?")">
                 <button class="btn btn-outline-danger">Anular pedido</button>
             </form>
         }
@@ -75,6 +75,17 @@
                 <div>Medio: @Model.MetodoPago (@Model.TipoPagoWebpay@(Model.Cuotas > 0 ? $", {Model.Cuotas} cuotas" : ""))</div>
                 <div>Autorización: @Model.CodigoAutorizacion</div>
                 <div>Tarjeta: **** @Model.UltimosDigitosTarjeta</div>
+                @if (Model.EstadoDevolucion == EstadoDevolucion.Realizada)
+                {
+                    <div class="text-success mt-1">@Model.Total.Clp() devueltos el @Model.FechaDevolucion?.ToString("dd-MM-yyyy HH:mm")</div>
+                }
+                else if (Model.EstadoDevolucion == EstadoDevolucion.Pendiente)
+                {
+                    <div class="text-danger fw-semibold mt-1">Devolución pendiente: @Model.Total.Clp()</div>
+                    <form asp-action="Devolver" asp-route-id="@Model.Id" method="post" class="mt-1">
+                        <button class="btn btn-sm btn-outline-danger">Reintentar devolución</button>
+                    </form>
+                }
             }
             else
             {

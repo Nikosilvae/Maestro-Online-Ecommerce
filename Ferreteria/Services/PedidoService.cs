@@ -17,6 +17,9 @@ public class OpcionesTienda
     public int DespachoGratisDesde { get; set; } = 50000;
 }
 
+/// <summary>Qué pasó al intentar anular un pedido que figura sin pagar.</summary>
+public enum ResultadoAnulacion { Anulado, EstabaPagado, SinRespuesta }
+
 /// <summary>
 /// Lógica de negocio de pedidos: armar el carrito, crear el pedido reservando stock,
 /// aplicar el resultado del pago y anular pedidos devolviendo el stock.
@@ -26,12 +29,14 @@ public class PedidoService
     private readonly ApplicationDbContext _db;
     private readonly CarritoService _carrito;
     private readonly OpcionesTienda _opciones;
+    private readonly IPasarelaPago _pasarela;
 
     private readonly ILogger<PedidoService> _logger;
 
     public PedidoService(ApplicationDbContext db, CarritoService carrito, Microsoft.Extensions.Options.IOptions<OpcionesTienda> opciones,
-        ILogger<PedidoService> logger)
+        IPasarelaPago pasarela, ILogger<PedidoService> logger)
     {
+        _pasarela = pasarela;
         _logger = logger;
         _db = db;
         _carrito = carrito;
@@ -139,7 +144,8 @@ public class PedidoService
 
         // Si no pudimos comunicarnos con la pasarela, no se sabe si hubo cargo: el pedido queda pendiente
         // y se puede volver a verificar (nunca se anula a ciegas un pago que podría estar aprobado).
-        if (resultado.Estado == ResultadoPago.ErrorComunicacion) return;
+        // Tampoco cambia si el cliente aún no termina de pagar.
+        if (resultado.Estado is ResultadoPago.ErrorComunicacion or ResultadoPago.EnCurso) return;
 
         // Validación de seguridad: el monto y la orden deben coincidir con lo que guardamos.
         var coincide = resultado.Monto == pedido.Total && resultado.OrdenCompra == pedido.OrdenCompra;
@@ -161,7 +167,7 @@ public class PedidoService
                     .SetProperty(p => p.TipoPagoWebpay, resultado.TipoPago)
                     .SetProperty(p => p.Cuotas, resultado.Cuotas));
             await _db.Entry(pedido).ReloadAsync();
-            if (filas == 0) _logger.LogInformation("El pedido {Orden} ya había sido procesado por otra solicitud", pedido.OrdenCompra);
+            if (filas == 0) await RegistrarPagoTardioAsync(pedido, resultado, metodo, ahora);
         }
         else
         {
@@ -170,7 +176,82 @@ public class PedidoService
     }
 
     /// <summary>
+    /// El pago se aprobó, pero otra solicitud ya había cambiado el pedido. Si fue otra confirmación, no hay nada que hacer.
+    /// Si el pedido se anuló justo antes, hubo un cargo sin pedido: se guarda el pago y se devuelve el dinero.
+    /// </summary>
+    private async Task RegistrarPagoTardioAsync(Pedido pedido, ResultadoPago resultado, string metodo, DateTime ahora)
+    {
+        var filas = await _db.Pedidos
+            .Where(p => p.Id == pedido.Id && p.FechaPago == null
+                        && (p.Estado == EstadoPedido.Anulado || p.Estado == EstadoPedido.Rechazado))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(p => p.FechaPago, ahora)
+                .SetProperty(p => p.MetodoPago, metodo)
+                .SetProperty(p => p.CodigoAutorizacion, resultado.CodigoAutorizacion)
+                .SetProperty(p => p.UltimosDigitosTarjeta, resultado.UltimosDigitosTarjeta)
+                .SetProperty(p => p.TipoPagoWebpay, resultado.TipoPago)
+                .SetProperty(p => p.Cuotas, resultado.Cuotas)
+                .SetProperty(p => p.EstadoDevolucion, EstadoDevolucion.Pendiente));
+        if (filas == 0)
+        {
+            _logger.LogInformation("El pedido {Orden} ya había sido procesado por otra solicitud", pedido.OrdenCompra);
+            return;
+        }
+        _logger.LogWarning("El pedido {Orden} se pagó cuando ya estaba anulado: se devuelve el dinero", pedido.OrdenCompra);
+        await _db.Entry(pedido).ReloadAsync();
+        await DevolverPagoAsync(pedido);
+    }
+
+    /// <summary>
+    /// Anula un pedido pendiente, pero antes pregunta a la pasarela si en realidad se pagó (por ejemplo, si se cortó
+    /// la conexión justo al confirmar). Si se pagó, queda como pagado; si no hay respuesta, no se toca.
+    /// </summary>
+    public async Task<ResultadoAnulacion> AnularPendienteAsync(Pedido pedido)
+    {
+        if (!string.IsNullOrEmpty(pedido.TokenPago))
+        {
+            var real = await _pasarela.ConsultarEstadoAsync(pedido.TokenPago);
+            if (real.Estado == ResultadoPago.ErrorComunicacion) return ResultadoAnulacion.SinRespuesta;
+            if (real.Aprobado)
+            {
+                await AplicarResultadoPagoAsync(pedido, real, _pasarela.Nombre);
+                return ResultadoAnulacion.EstabaPagado;
+            }
+        }
+        await AnularAsync(pedido);
+        return pedido.Estado is EstadoPedido.Anulado or EstadoPedido.Rechazado ? ResultadoAnulacion.Anulado : ResultadoAnulacion.EstabaPagado;
+    }
+
+    /// <summary>
+    /// Pide a la pasarela devolver el dinero de un pedido anulado. Si falla, la devolución queda pendiente y se puede reintentar.
+    /// </summary>
+    public async Task<bool> DevolverPagoAsync(Pedido pedido)
+    {
+        if (pedido.EstadoDevolucion != EstadoDevolucion.Pendiente) return pedido.EstadoDevolucion == EstadoDevolucion.Realizada;
+
+        // Los pagos simulados no movieron dinero. Los demás se devuelven solo con la misma pasarela que los cobró.
+        var devuelto = pedido.MetodoPago == PagoSimuladoService.NombrePasarela
+            || (pedido.MetodoPago == _pasarela.Nombre && !string.IsNullOrEmpty(pedido.TokenPago)
+                && await _pasarela.DevolverAsync(pedido.TokenPago, pedido.Total));
+        if (!devuelto)
+        {
+            _logger.LogError("No se pudo devolver el pago del pedido {Orden}; queda pendiente", pedido.OrdenCompra);
+            return false;
+        }
+
+        var ahora = DateTime.Now;
+        await _db.Pedidos
+            .Where(p => p.Id == pedido.Id && p.EstadoDevolucion == EstadoDevolucion.Pendiente)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(p => p.EstadoDevolucion, EstadoDevolucion.Realizada)
+                .SetProperty(p => p.FechaDevolucion, ahora));
+        await _db.Entry(pedido).ReloadAsync();
+        return true;
+    }
+
+    /// <summary>
     /// Anula un pedido (o lo marca como rechazado) y devuelve el stock reservado.
+    /// Si el pedido estaba pagado, deja registrada la devolución del dinero como pendiente (ver <see cref="DevolverPagoAsync"/>).
     /// Solo actúa si el pedido sigue en el mismo estado en que se leyó (control de concurrencia optimista),
     /// así el stock nunca se devuelve dos veces.
     /// </summary>
@@ -182,7 +263,9 @@ public class PedidoService
         await using var transaccion = await _db.Database.BeginTransactionAsync();
         var filas = await _db.Pedidos
             .Where(p => p.Id == pedido.Id && p.Estado == estadoLeido)
-            .ExecuteUpdateAsync(s => s.SetProperty(p => p.Estado, estadoFinal));
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(p => p.Estado, estadoFinal)
+                .SetProperty(p => p.EstadoDevolucion, p => p.FechaPago != null ? EstadoDevolucion.Pendiente : p.EstadoDevolucion));
         if (filas == 0)
         {
             await transaccion.RollbackAsync();

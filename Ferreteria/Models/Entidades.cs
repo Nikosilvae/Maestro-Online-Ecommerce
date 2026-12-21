@@ -134,6 +134,13 @@ public enum TipoEntrega
     [Display(Name = "Retiro en tienda")] RetiroEnTienda = 1
 }
 
+/// <summary>Devolución del dinero de un pedido que se anuló después de pagarse.</summary>
+public enum EstadoDevolucion
+{
+    [Display(Name = "Devolución pendiente")] Pendiente = 1,
+    [Display(Name = "Dinero devuelto")] Realizada = 2
+}
+
 public class Pedido
 {
     public int Id { get; set; }
@@ -166,6 +173,8 @@ public class Pedido
 
     public DateTime Fecha { get; set; } = DateTime.Now;
 
+    /// <summary>Con control de concurrencia: si otra solicitud cambió el estado, SaveChanges falla en vez de sobrescribirlo.</summary>
+    [ConcurrencyCheck]
     public EstadoPedido Estado { get; set; } = EstadoPedido.PendientePago;
 
     public TipoEntrega TipoEntrega { get; set; }
@@ -226,6 +235,10 @@ public class Pedido
     public int? Cuotas { get; set; }
 
     public DateTime? FechaPago { get; set; }
+
+    /// <summary>Null si no corresponde devolver dinero.</summary>
+    public EstadoDevolucion? EstadoDevolucion { get; set; }
+    public DateTime? FechaDevolucion { get; set; }
 
     public ICollection<DetallePedido> Detalles { get; set; } = new List<DetallePedido>();
 }
@@ -317,40 +330,4 @@ public class Resena
     public string? Comentario { get; set; }
 
     public DateTime Fecha { get; set; } = DateTime.Now;
-}
-
-// ---------- Instrumento de aceptación tecnológica (UTAUT) ----------
-
-/// <summary>
-/// Respuesta anónima a la encuesta UTAUT. Cada ítem va de 1 (muy en desacuerdo) a 5 (muy de acuerdo).
-/// Constructos: Expectativa de Desempeño (ED), Expectativa de Esfuerzo (EE), Influencia Social (IS),
-/// Condiciones Facilitadoras (CF) e Intención de Uso (IU).
-/// </summary>
-public class RespuestaEncuesta
-{
-    public int Id { get; set; }
-    public DateTime Fecha { get; set; } = DateTime.Now;
-
-    [StringLength(20)] public string? RangoEdad { get; set; }
-    [StringLength(20)] public string? Genero { get; set; }
-    [StringLength(30)] public string? FrecuenciaCompraOnline { get; set; }
-    [StringLength(30)] public string? Perfil { get; set; }
-
-    [Range(1, 5)] public int ED1 { get; set; }
-    [Range(1, 5)] public int ED2 { get; set; }
-    [Range(1, 5)] public int ED3 { get; set; }
-    [Range(1, 5)] public int EE1 { get; set; }
-    [Range(1, 5)] public int EE2 { get; set; }
-    [Range(1, 5)] public int EE3 { get; set; }
-    [Range(1, 5)] public int IS1 { get; set; }
-    [Range(1, 5)] public int IS2 { get; set; }
-    [Range(1, 5)] public int IS3 { get; set; }
-    [Range(1, 5)] public int CF1 { get; set; }
-    [Range(1, 5)] public int CF2 { get; set; }
-    [Range(1, 5)] public int CF3 { get; set; }
-    [Range(1, 5)] public int IU1 { get; set; }
-    [Range(1, 5)] public int IU2 { get; set; }
-    [Range(1, 5)] public int IU3 { get; set; }
-
-    [StringLength(500)] public string? Comentario { get; set; }
 }

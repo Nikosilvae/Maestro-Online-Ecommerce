@@ -37,7 +37,10 @@
                             <div class="small text-muted">@p.EmailContacto</div>
                         </td>
                         <td class="small">@p.TipoEntrega.Nombre()</td>
-                        <td><partial name="_EstadoPedido" model="p.Estado" /></td>
+                        <td>
+                            <partial name="_EstadoPedido" model="p.Estado" />
+                            @if (p.EstadoDevolucion == EstadoDevolucion.Pendiente) { <span class="badge bg-danger">Devolución pendiente</span> }
+                        </td>
                         <td class="text-end">@p.Total.Clp()</td>
                         <td class="text-end"><a class="btn btn-sm btn-outline-primary" asp-action="Detalle" asp-route-id="@p.Id">Ver</a></td>
                     </tr>

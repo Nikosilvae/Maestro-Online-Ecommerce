@@ -28,10 +28,10 @@ Ruta base del proyecto web: `Ferreteria/`
 ├── appsettings.json               # Configuración base (sin secretos sensibles)
 ├── Areas/
 │   └── Admin/                     # Panel de administración (acceso restringido a rol Admin)
-│       ├── Controllers/           # Dashboard, Categorias, Productos, Pedidos, Clientes, Mensajes, Encuesta
+│       ├── Controllers/           # Dashboard, Categorias, Productos, Pedidos, Clientes, Mensajes
 │       └── Views/                 # Vistas Razor del área Admin y _AdminLayout.cshtml
 ├── Controllers/                   # Controladores públicos y de clientes (Home, Productos, Carrito, Checkout, Pago, etc.)
-├── Models/                        # Entidades del dominio (Entidades.cs), Encuesta.cs, RutChilenoAttribute.cs
+├── Models/                        # Entidades del dominio (Entidades.cs), RutChilenoAttribute.cs
 │   └── ViewModels/                # ViewModels para desacoplar modelos y formularios (ViewModels.cs)
 ├── Data/                          # ApplicationDbContext.cs (EF Core con Identity y Data Protection), SeedData.cs
 ├── Services/                      # Lógica de negocio y utilitarios:
