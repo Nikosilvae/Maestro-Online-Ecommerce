@@ -144,6 +144,12 @@ public static class SeedData
             IF COL_LENGTH('Pedidos', 'FechaEntrega') IS NULL ALTER TABLE Pedidos ADD FechaEntrega datetime2 NULL;
             """);
 
+        // Devolución del dinero de pedidos pagados que se anulan
+        await db.Database.ExecuteSqlRawAsync("""
+            IF COL_LENGTH('Pedidos', 'EstadoDevolucion') IS NULL ALTER TABLE Pedidos ADD EstadoDevolucion int NULL;
+            IF COL_LENGTH('Pedidos', 'FechaDevolucion') IS NULL ALTER TABLE Pedidos ADD FechaDevolucion datetime2 NULL;
+            """);
+
         // Tablas nuevas: contacto y reseñas
         await db.Database.ExecuteSqlRawAsync("""
             IF OBJECT_ID('MensajesContacto') IS NULL

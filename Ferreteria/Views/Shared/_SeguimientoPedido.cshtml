@@ -36,7 +36,12 @@
 
         @if (anulado)
         {
-            <div class="alert alert-secondary mb-0">Este pedido fue @Model.Estado.Nombre().ToLower(). Si se realizó algún cargo, se reversa automáticamente.</div>
+            <div class="alert alert-secondary mb-0">Este pedido fue @Model.Estado.Nombre().ToLower(). @(Model.EstadoDevolucion switch
+            {
+                EstadoDevolucion.Realizada => $"Devolvimos {Model.Total.Clp()} a tu medio de pago el {Model.FechaDevolucion:dd-MM-yyyy}. El plazo en que lo verás depende de tu banco.",
+                EstadoDevolucion.Pendiente => $"La devolución de {Model.Total.Clp()} está en proceso.",
+                _ => "No se realizó ningún cargo."
+            })</div>
         }
         else
         {

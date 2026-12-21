@@ -123,8 +123,27 @@ public class LimpiezaPedidosPendientes : BackgroundService
                 var pedidos = scope.ServiceProvider.GetRequiredService<PedidoService>();
                 var limite = DateTime.Now - Vencimiento;
                 var vencidos = await db.Pedidos.Where(p => p.Estado == EstadoPedido.PendientePago && p.Fecha < limite).ToListAsync(detener);
-                foreach (var p in vencidos) await pedidos.AnularAsync(p, EstadoPedido.Anulado);
-                if (vencidos.Count > 0) _logger.LogInformation("Se anularon {Cantidad} pedidos sin pagar y se devolvió su stock", vencidos.Count);
+                var anulados = 0;
+                foreach (var p in vencidos)
+                {
+                    try
+                    {
+                        // Antes de anular se consulta a la pasarela: el pago pudo aprobarse sin que nos enteráramos
+                        switch (await pedidos.AnularPendienteAsync(p))
+                        {
+                            case ResultadoAnulacion.Anulado: anulados++; break;
+                            case ResultadoAnulacion.EstabaPagado:
+                                _logger.LogWarning("El pedido vencido {Orden} sí tenía un pago: no se anuló", p.OrdenCompra); break;
+                            case ResultadoAnulacion.SinRespuesta:
+                                _logger.LogWarning("Sin respuesta de la pasarela por el pedido vencido {Orden}: se reintentará", p.OrdenCompra); break;
+                        }
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        _logger.LogError(ex, "Error al revisar el pedido vencido {Orden}", p.OrdenCompra); // sigue con los demás
+                    }
+                }
+                if (anulados > 0) _logger.LogInformation("Se anularon {Cantidad} pedidos sin pagar y se devolvió su stock", anulados);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
