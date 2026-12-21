@@ -9,6 +9,12 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center mt-2 mb-4 gap-2">
     <h1 class="h3 mb-0">Pedido @Model.OrdenCompra <partial name="_EstadoPedido" model="Model.Estado" /></h1>
     <div class="d-flex gap-2">
+        @if (Model.Estado == EstadoPedido.EnPreparacion && Model.TipoEntrega == TipoEntrega.RetiroEnTienda && Model.FechaListoRetiro is null)
+        {
+            <form asp-action="AvisarRetiro" asp-route-id="@Model.Id" method="post">
+                <button class="btn btn-outline-secondary">Avisar que está listo para retiro</button>
+            </form>
+        }
         @if (siguiente == EstadoPedido.Despachado)
         {
             <form asp-action="Avanzar" asp-route-id="@Model.Id" method="post" class="d-flex flex-wrap gap-2 align-items-center">
@@ -61,6 +67,7 @@
             @if (Model.TipoEntrega == TipoEntrega.Despacho) { <div>@Model.Direccion, @Model.Comuna@(Model.Region is null ? "" : ", " + Model.Region)</div> }
             @if (Model.FechaEstimadaEntrega.HasValue) { <div class="mt-1">Entrega estimada: <strong>@Model.FechaEstimadaEntrega.Value.ToString("dd-MM-yyyy")</strong></div> }
             @if (Model.CodigoSeguimiento is not null) { <div>@Model.Transportista · <strong>@Model.CodigoSeguimiento</strong></div> }
+            @if (Model.FechaListoRetiro.HasValue) { <div>Listo para retiro desde el @Model.FechaListoRetiro.Value.ToString("dd-MM-yyyy HH:mm")</div> }
             @if (Model.FechaEntrega.HasValue) { <div class="text-success">Entregado el @Model.FechaEntrega.Value.ToString("dd-MM-yyyy HH:mm")</div> }
             @if (!string.IsNullOrEmpty(Model.Notas)) { <div class="text-muted mt-1">Notas: @Model.Notas</div> }
         </div></div>

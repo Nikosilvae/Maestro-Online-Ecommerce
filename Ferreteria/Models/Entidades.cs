@@ -210,6 +210,8 @@ public class Pedido
     public string? CodigoSeguimiento { get; set; }
 
     public DateTime? FechaDespacho { get; set; }
+    /// <summary>Cuándo se avisó al cliente que su pedido está listo para retiro en tienda.</summary>
+    public DateTime? FechaListoRetiro { get; set; }
     public DateTime? FechaEntrega { get; set; }
 
     public int Subtotal { get; set; }

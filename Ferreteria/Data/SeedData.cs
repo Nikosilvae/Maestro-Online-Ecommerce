@@ -142,6 +142,7 @@ public static class SeedData
             IF COL_LENGTH('Pedidos', 'CodigoSeguimiento') IS NULL ALTER TABLE Pedidos ADD CodigoSeguimiento nvarchar(40) NULL;
             IF COL_LENGTH('Pedidos', 'FechaDespacho') IS NULL ALTER TABLE Pedidos ADD FechaDespacho datetime2 NULL;
             IF COL_LENGTH('Pedidos', 'FechaEntrega') IS NULL ALTER TABLE Pedidos ADD FechaEntrega datetime2 NULL;
+            IF COL_LENGTH('Pedidos', 'FechaListoRetiro') IS NULL ALTER TABLE Pedidos ADD FechaListoRetiro datetime2 NULL;
             """);
 
         // Devolución del dinero de pedidos pagados que se anulan

@@ -1,0 +1,39 @@
+@model OlvideClaveVM
+@{
+    ViewData["Title"] = "Recuperar contraseña";
+    ViewData["NoIndex"] = true;
+}
+
+<div class="container my-4" style="max-width:440px">
+    <div class="card tarjeta-formulario">
+        <div class="cabecera">
+            <img src="~/img/logo.svg" alt="" width="56" height="56" class="mb-2" />
+            <h1 class="h4 fw-bold mb-0">Recuperar contraseña</h1>
+        </div>
+        <div class="card-body p-4">
+            @if (ViewBag.Enviado == true)
+            {
+                <p role="status">Si hay una cuenta de cliente con ese correo, te enviamos un enlace para crear una nueva contraseña. Dura 1 hora.</p>
+                <p class="small text-muted mb-0">¿No llega? Revisa la carpeta de spam. Puedes pedir otro enlace en 2 minutos.</p>
+            }
+            else
+            {
+                <form asp-action="OlvideClave" method="post">
+                    <partial name="_AntiBot" />
+                    <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
+                    <p class="small text-muted">Escribe el correo de tu cuenta y te enviaremos un enlace.</p>
+                    <div class="mb-3">
+                        <label asp-for="Email" class="form-label"></label>
+                        <input asp-for="Email" class="form-control" autocomplete="username" autofocus />
+                        <span asp-validation-for="Email" class="text-danger small"></span>
+                    </div>
+                    <button type="submit" class="btn btn-naranja btn-lg w-100">Enviar enlace</button>
+                </form>
+            }
+            <hr />
+            <p class="small mb-0 text-center"><a asp-action="Login">Volver a ingresar</a></p>
+        </div>
+    </div>
+</div>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

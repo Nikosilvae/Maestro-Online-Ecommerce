@@ -36,7 +36,8 @@ Tienda online de una ferretería chilena **simulada**, desarrollada como proyect
 | **Catálogo** | Búsqueda, filtros por categoría y "solo ofertas", orden por precio, nombre o descuento, ficha con zoom, stock real y reseñas. |
 | **Carrito y pago** | Validación de stock, barra hacia el despacho gratis, complementos sugeridos, **compra como invitado** (sin registro) o con cuenta, y pago con Webpay. |
 | **Logística** | Tarifas y plazos para las 16 regiones de Chile, despacho gratis sobre $50.000, retiro en tienda, fecha estimada en días hábiles, código de seguimiento y página pública "¿Dónde está mi pedido?". |
-| **Cuentas** | Registro con consentimiento informado, inicio de sesión, perfil, historial de pedidos. |
+| **Cuentas** | Registro con consentimiento informado, inicio de sesión, recuperación de contraseña por correo, perfil, historial de pedidos. |
+| **Correos** | Comprobante de pago, aviso de despacho, de retiro en tienda y de devolución. |
 | **Atención al cliente** | Chatbot *Maestro Bot* (preguntas frecuentes y búsqueda de productos), formulario de contacto, WhatsApp y correo en un botón flotante. |
 | **Recomendaciones** | Según los productos vistos, las compras anteriores y lo que otros clientes compraron junto. Cada sugerencia explica su motivo. |
 | **Panel admin** (`/Admin`) | Resumen de ventas, inventario (productos, ofertas, stock, imágenes), categorías, pedidos por estado con despacho y seguimiento, clientes y mensajes de contacto. |
@@ -66,7 +67,7 @@ Para probarlo en Windows (la forma recomendada y probada) necesitas instalar:
 | **SQL Server LocalDB** | Base de datos local | Viene con **Visual Studio 2022** (carga de trabajo *"Desarrollo de ASP.NET y web"*) o con el [instalador de SQL Server Express](https://www.microsoft.com/es-es/sql-server/sql-server-downloads) → *Descargar medios* → **LocalDB** | `sqllocaldb info` → debe aparecer `MSSQLLocalDB` |
 | Editor *(opcional)* | Ver y editar el código | Visual Studio 2022 o VS Code con la extensión *C# Dev Kit* | — |
 
-**No hay que instalar nada más.** Los paquetes NuGet (Entity Framework Core 8.0.31 y ASP.NET Core Identity 8.0.31) se descargan solos al compilar, y Bootstrap, jQuery y el resto de las librerías del navegador ya vienen dentro del proyecto (`wwwroot/lib`). La tienda funciona sin internet, salvo el modo Webpay.
+**No hay que instalar nada más.** Los paquetes NuGet (Entity Framework Core 8.0.34 y ASP.NET Core Identity 8.0.34) se descargan solos al compilar, y Bootstrap, jQuery y el resto de las librerías del navegador ya vienen dentro del proyecto (`wwwroot/lib`). La tienda funciona sin internet, salvo el modo Webpay.
 
 > En Mac o Linux no existe LocalDB: usa la [alternativa con Docker](#6-alternativa-docker-windows-mac-o-linux) o un SQL Server en Docker (al final de la sección 3).
 
@@ -155,6 +156,7 @@ docker compose up --build
 Abre **http://localhost:8080**. La primera vez tarda un par de minutos: descarga SQL Server, crea la base de datos y carga el catálogo de ejemplo.
 
 - Administrador: el correo y la contraseña que pusiste en `.env` (`ADMIN_EMAIL` / `ADMIN_PASSWORD`).
+- Correos: llegan a un buzón de pruebas local, <http://localhost:8025>. No se envían a nadie hasta que configures un servidor SMTP en `.env`.
 - Para detener: `Ctrl + C` o `docker compose down`. Los datos se guardan en un volumen y se conservan entre reinicios. Para borrarlos: `docker compose down -v`.
 
 > En Mac con chip Apple (M1/M2/M3), activa en Docker Desktop la opción *"Use Rosetta for x86/amd64 emulation"*, porque SQL Server solo publica imágenes para Intel/AMD.
@@ -177,6 +179,8 @@ Abre **http://localhost:8080**. La primera vez tarda un par de minutos: descarga
 | `Pagos:WebpayUrlBase` | `https://webpay3gint.transbank.cl` (pruebas) o `https://webpay3g.transbank.cl` (producción) | Pruebas |
 | `Pagos:CodigoComercio` / `Pagos:ApiKeySecret` | Credenciales de Transbank | *(vacío)* |
 | `Tienda:*` | Nombre, correo, WhatsApp, dirección, costo de despacho, monto para despacho gratis | Datos ficticios |
+| `Tienda:UrlPublica` | Dirección pública de la tienda para los enlaces de los correos. Obligatoria en producción si hay correo | *(vacío → la dirección de la solicitud, solo en desarrollo)* |
+| `Correo:Servidor`, `Puerto`, `UsarTls`, `Usuario`, `Clave`, `Remitente` | Servidor SMTP. Sin servidor, los correos no se envían | *(vacío)*; puerto 587 con TLS |
 | `Seguridad:DirectorioLlaves` | Carpeta persistente para las llaves de cifrado (servidores y Docker) | Perfil del usuario |
 | `Seguridad:DetrasDeProxy` / `Seguridad:ProxiesConfiables` | Activar solo si la app está detrás de un proxy inverso con HTTPS | `false` |
 
@@ -253,6 +257,14 @@ Combina, de la señal más fuerte a la más débil:
 
 Reconoce intenciones por palabras clave (despacho, pagos, devoluciones, seguimiento, horarios, cuenta, cotizaciones…), sin importar tildes ni mayúsculas, y busca productos en el catálogo ("busco un taladro"). No depende de servicios externos. Si no entiende la pregunta, deriva a WhatsApp o al formulario de contacto.
 
+### Pruebas automáticas (`Ferreteria.Tests`)
+
+```bash
+dotnet test Ferreteria.sln
+```
+
+Requieren Docker abierto: las pruebas de pedidos levantan un SQL Server temporal, que se borra al terminar. No usan la base de datos de la tienda ni se conectan a Transbank. Sin Docker se pueden ejecutar las demás con `dotnet test Ferreteria.sln --filter "Categoria!=BaseDeDatos"`.
+
 ---
 
 ## 10. Seguridad
@@ -306,6 +318,7 @@ Los puntos *"key pública para la base de datos"* y *"Row-Level Security"* corre
     │   ├── Envios.cs                  Tarifas por región, plazos y seguimiento
     │   ├── RecomendacionService.cs    Recomendaciones personalizadas
     │   ├── ChatbotService.cs          Maestro Bot
+    │   ├── Correos.cs                 Correos de pedidos y cuentas (cola en segundo plano, SMTP)
     │   ├── Seguridad.cs               Límites por IP, cabeceras, CSP y limpieza de textos
     │   ├── CifradoDatos.cs            Cifrado de RUT, teléfonos y direcciones en la base
     │   ├── ProteccionBots.cs          Anti-bots, rol Admin forzado y anulación de pedidos impagos
@@ -322,7 +335,7 @@ Los puntos *"key pública para la base de datos"* y *"Row-Level Security"* corre
 
 - Ejecuta con `ASPNETCORE_ENVIRONMENT=Production` y HTTPS.
 - Define por variables de entorno `ConnectionStrings__DefaultConnection`, `Admin__Password`, `Pagos__Modo=Webpay`, `Pagos__WebpayUrlBase=https://webpay3g.transbank.cl` y las credenciales de producción que entrega Transbank al afiliar el comercio.
-- Pendiente para una tienda real: confirmación de correo, recuperación de contraseña, envío de comprobantes por correo y reemplazar las reseñas de ejemplo por reseñas reales.
+- Pendiente para una tienda real: confirmación de correo y reemplazar las reseñas de ejemplo por reseñas reales.
 
 ---
 

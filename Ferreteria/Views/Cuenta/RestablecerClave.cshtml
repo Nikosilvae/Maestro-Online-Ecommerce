@@ -1,0 +1,37 @@
+@model RestablecerClaveVM
+@{
+    ViewData["Title"] = "Crear nueva contraseña";
+    ViewData["NoIndex"] = true;
+}
+
+<div class="container my-4" style="max-width:440px">
+    <div class="card tarjeta-formulario">
+        <div class="cabecera">
+            <img src="~/img/logo.svg" alt="" width="56" height="56" class="mb-2" />
+            <h1 class="h4 fw-bold mb-0">Crear nueva contraseña</h1>
+        </div>
+        <div class="card-body p-4">
+            <form asp-action="RestablecerClave" asp-route-id="" method="post">
+                <input type="hidden" asp-for="Id" />
+                <input type="hidden" asp-for="Token" />
+                <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
+                <div class="mb-3">
+                    <label asp-for="Password" class="form-label"></label>
+                    <input asp-for="Password" class="form-control" autocomplete="new-password" autofocus />
+                    <div class="form-text">Mínimo 8 caracteres, con mayúscula, minúscula y número.</div>
+                    <span asp-validation-for="Password" class="text-danger small"></span>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="ConfirmarPassword" class="form-label"></label>
+                    <input asp-for="ConfirmarPassword" class="form-control" autocomplete="new-password" />
+                    <span asp-validation-for="ConfirmarPassword" class="text-danger small"></span>
+                </div>
+                <button type="submit" class="btn btn-naranja btn-lg w-100">Guardar contraseña</button>
+            </form>
+            <hr />
+            <p class="small mb-0 text-center">¿El enlace venció? <a asp-action="OlvideClave" asp-route-id="">Pide uno nuevo</a></p>
+        </div>
+    </div>
+</div>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

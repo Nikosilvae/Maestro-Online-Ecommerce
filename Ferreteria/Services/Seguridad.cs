@@ -58,12 +58,16 @@ public static class Seguridad
             };
         });
 
+    /// <summary>Devuelve solo el origen (https://servidor) de una dirección, o null si no es una dirección HTTPS válida.</summary>
+    public static string? OrigenHttps(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps ? u.GetLeftPart(UriPartial.Authority) : null;
+
     /// <summary>Agrega las cabeceras de seguridad a todas las respuestas.</summary>
     public static IApplicationBuilder UsarCabecerasDeSeguridad(this IApplicationBuilder app, IConfiguration config) =>
         app.Use(async (contexto, siguiente) =>
         {
             var nonce = contexto.RequestServices.GetRequiredService<CspNonce>().Valor;
-            var webpay = config["Pagos:WebpayUrlBase"] ?? "https://webpay3gint.transbank.cl";
+            var webpay = OrigenHttps(config["Pagos:WebpayUrlBase"]) ?? "https://webpay3gint.transbank.cl";
             contexto.Response.OnStarting(() =>
             {
                 var h = contexto.Response.Headers;
